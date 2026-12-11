@@ -4,6 +4,7 @@ using EmbraceInnerCritic.Api.Data;
 using EmbraceInnerCritic.Api.Filters;
 using EmbraceInnerCritic.Api.Models;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
@@ -67,6 +68,8 @@ if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(goo
             options.ClientId = googleClientId;
             options.ClientSecret = googleClientSecret;
             options.SignInScheme = IdentityConstants.ExternalScheme;
+            options.ClaimActions.MapJsonKey("google_picture", "picture");
+            options.ClaimActions.MapJsonKey("google_name", "name");
             options.CorrelationCookie.SameSite = SameSiteMode.None;
             options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
         });

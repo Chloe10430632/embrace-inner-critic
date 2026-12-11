@@ -57,7 +57,7 @@ export function useAudio() {
     audio.volume = 0
 
     ambientAudio = audio
-    void audio.play().then(() => fadeTo(0.22, 1500)).catch(() => { ambientAudio = null })
+    void audio.play().then(() => fadeTo(0.5, 1500)).catch(() => { ambientAudio = null })
   }
 
   function stopAmbient() {

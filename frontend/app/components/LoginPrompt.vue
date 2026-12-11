@@ -11,5 +11,6 @@ const auth = useAuthStore()
     <p class="lead narrow">{{ description }}</p>
     <p v-if="message" class="auth-message">{{ message }}</p>
     <button class="primary" @click="auth.startGoogleLogin"><img class="google-login-logo" src="/google-logo.svg" width="20" height="20" alt="" aria-hidden="true">使用 Google 登入 <span>→</span></button>
+    <NuxtLink class="privacy-link" to="/privacy">登入前請先閱讀隱私權政策</NuxtLink>
   </section>
 </template>

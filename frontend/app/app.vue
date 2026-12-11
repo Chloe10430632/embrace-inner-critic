@@ -6,6 +6,8 @@ const editingName = ref(false)
 const nameDraft = ref('')
 const nameError = ref('')
 const savingName = ref(false)
+const deletingAccount = ref(false)
+const accountDeleteError = ref('')
 const soundWrap = ref<HTMLElement | null>(null)
 const navigationWrap = ref<HTMLElement | null>(null)
 const route = useRoute()
@@ -58,6 +60,18 @@ async function saveName() {
 async function handleLogout() {
   navigationOpen.value = false
   await auth.logout()
+}
+
+async function handleDeleteAccount() {
+  if (deletingAccount.value || !window.confirm('刪除帳號會永久刪除所有日記、力量紀錄與登入資料，且無法復原。確定要刪除帳號嗎？')) return
+  deletingAccount.value = true
+  accountDeleteError.value = ''
+  try {
+    await auth.deleteAccount()
+  } catch {
+    accountDeleteError.value = '目前無法刪除帳號，請稍後再試。'
+    deletingAccount.value = false
+  }
 }
 
 async function openJournalList() {
@@ -120,8 +134,12 @@ watch(authUser, (user) => {
           </div>
         </div>
         <div ref="navigationWrap" class="navigation-wrap">
-          <button class="icon-button menu-button" :aria-expanded="navigationOpen" aria-controls="main-navigation" aria-label="開啟主要導覽" @click="navigationOpen = !navigationOpen"><span /><span /><span /></button>
+          <button class="icon-button menu-button" :aria-expanded="navigationOpen" aria-controls="main-navigation" :aria-label="authUser ? '開啟帳戶選單' : '開啟主要導覽'" @click="navigationOpen = !navigationOpen">
+            <img v-if="authUser?.pictureUrl" class="menu-avatar" :src="authUser.pictureUrl" alt="" referrerpolicy="no-referrer">
+            <template v-else><span /><span /><span /></template>
+          </button>
           <nav v-if="navigationOpen" id="main-navigation" class="main-nav" :class="{ 'main-nav-editing': authUser && editingName }" aria-label="主要導覽">
+            <p v-if="authUser" class="account-greeting">Hi, {{ authUser.displayName || authUser.email }}</p>
             <NuxtLink to="/" :aria-current="route.path === '/' ? 'page' : undefined" @click="navigationOpen = false"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7" /></svg><span>首頁</span></NuxtLink>
             <NuxtLink to="/introduction" :aria-current="route.path === '/introduction' ? 'page' : undefined" @click="onboarding.restart(); navigationOpen = false"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m10 8 6 4-6 4z" /></svg><span>動畫導覽</span></NuxtLink>
             <NuxtLink to="/journals" :aria-current="route.path === '/journals' ? 'page' : undefined" @click.prevent="openJournalList"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4zM13 7a3 3 0 0 1 3-3h4v14h-4a3 3 0 0 0-3 3" /></svg><span>覺察日記</span></NuxtLink>
@@ -137,6 +155,9 @@ watch(authUser, (user) => {
               </div>
             </form>
             <button v-if="authUser" type="button" @click="handleLogout"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v16h5M9 12h12m-4-4 4 4-4 4" /></svg><span>登出</span></button>
+            <button v-if="authUser" class="delete-account-action" type="button" :disabled="deletingAccount" @click="handleDeleteAccount"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" /></svg><span>{{ deletingAccount ? '正在刪除…' : '刪除帳號與所有資料' }}</span></button>
+            <p v-if="accountDeleteError" class="account-delete-error" role="alert">{{ accountDeleteError }}</p>
+            <NuxtLink to="/privacy" @click="navigationOpen = false"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg><span>隱私權政策</span></NuxtLink>
           </nav>
         </div>
       </div>
@@ -147,7 +168,7 @@ watch(authUser, (user) => {
 </template>
 
 <style scoped>
-.main-nav { width:180px; max-width:calc(100vw - 24px); }
+.main-nav { width:min(208px,calc(100vw - 24px)); }
 .main-nav.main-nav-editing { width:min(250px,calc(100vw - 24px)); }
 .main-nav > :is(a,button) { display:flex; align-items:center; gap:10px; }
 .main-nav .nav-icon { flex-shrink:0; }

@@ -1,4 +1,4 @@
-type AuthUser = { id: string; email: string | null; criticName: string }
+type AuthUser = { id: string; email: string | null; criticName: string; pictureUrl: string | null; displayName: string | null }
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<AuthUser | null>(null)
@@ -55,5 +55,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, checked, clearSession, checkSession, requireUser, startGoogleLogin, updateCriticName, logout }
+  async function deleteAccount() {
+    const { $api } = useNuxtApp()
+    await $api('/api/auth/account', { method: 'DELETE' })
+    clearSession()
+    useOnboardingStore().clearPendingName()
+    useJournalStore().resetStore()
+    window.location.replace('/')
+  }
+
+  return { user, checked, clearSession, checkSession, requireUser, startGoogleLogin, updateCriticName, logout, deleteAccount }
 })

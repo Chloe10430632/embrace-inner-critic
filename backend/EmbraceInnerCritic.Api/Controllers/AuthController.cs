@@ -33,7 +33,11 @@ public sealed class AuthController(
         {
             id = user.Id,
             email = user.Email,
-            criticName = user.CriticName
+            criticName = user.CriticName,
+            pictureUrl = (await userManager.GetClaimsAsync(user))
+                .FirstOrDefault(claim => claim.Type == "google_picture")?.Value,
+            displayName = (await userManager.GetClaimsAsync(user))
+                .FirstOrDefault(claim => claim.Type == "google_name")?.Value
         });
     }
 
@@ -54,6 +58,26 @@ public sealed class AuthController(
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded) return Problem("無法儲存批評者名稱。");
         return Ok(new { criticName = user.CriticName });
+    }
+
+    [HttpDelete("account")]
+    [Authorize]
+    public async Task<IActionResult> DeleteAccount()
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+
+        var result = await userManager.DeleteAsync(user);
+        if (!result.Succeeded)
+        {
+            logger.LogWarning(
+                "Could not delete user account. Identity errors: {Errors}",
+                string.Join(", ", result.Errors.Select(error => error.Code)));
+            return Problem("目前無法刪除帳號，請稍後再試。");
+        }
+
+        await signInManager.SignOutAsync();
+        return NoContent();
     }
 
     [HttpGet("google")]
@@ -148,6 +172,31 @@ public sealed class AuthController(
                 user.CriticName = pendingCriticName;
                 await userManager.UpdateAsync(user);
             }
+        }
+
+        var signedInUser = await userManager.FindByLoginAsync(loginInfo.LoginProvider, loginInfo.ProviderKey);
+        var pictureUrl = loginInfo.Principal.FindFirstValue("google_picture");
+        if (signedInUser is not null && Uri.TryCreate(pictureUrl, UriKind.Absolute, out var pictureUri)
+            && pictureUri.Scheme == Uri.UriSchemeHttps)
+        {
+            var existingPicture = (await userManager.GetClaimsAsync(signedInUser))
+                .FirstOrDefault(claim => claim.Type == "google_picture");
+            var pictureClaim = new Claim("google_picture", pictureUri.AbsoluteUri);
+            var claimResult = existingPicture is null
+                ? await userManager.AddClaimAsync(signedInUser, pictureClaim)
+                : await userManager.ReplaceClaimAsync(signedInUser, existingPicture, pictureClaim);
+            if (claimResult.Succeeded) await signInManager.RefreshSignInAsync(signedInUser);
+        }
+        var googleName = loginInfo.Principal.FindFirstValue("google_name")?.Trim();
+        if (signedInUser is not null && !string.IsNullOrWhiteSpace(googleName))
+        {
+            var existingName = (await userManager.GetClaimsAsync(signedInUser))
+                .FirstOrDefault(claim => claim.Type == "google_name");
+            var nameClaim = new Claim("google_name", googleName);
+            var claimResult = existingName is null
+                ? await userManager.AddClaimAsync(signedInUser, nameClaim)
+                : await userManager.ReplaceClaimAsync(signedInUser, existingName, nameClaim);
+            if (claimResult.Succeeded) await signInManager.RefreshSignInAsync(signedInUser);
         }
 
         // 登入完成後回到前端；前端再呼叫 /api/auth/me 確認使用者。
