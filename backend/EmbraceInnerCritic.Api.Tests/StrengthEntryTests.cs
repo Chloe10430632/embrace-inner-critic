@@ -30,7 +30,8 @@ public sealed class StrengthEntryTests
         await connection.OpenAsync();
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).Options);
         await db.Database.EnsureCreatedAsync();
-        db.Users.Add(new ApplicationUser { Id = "owner", UserName = "owner", DiaryEntryCount = 3 });
+        db.Users.Add(new ApplicationUser { Id = "owner", UserName = "owner", DiaryEntryCount = 3, StrengthsPurchasedAt = DateTimeOffset.UtcNow });
+        db.Users.Add(new ApplicationUser { Id = "stranger", UserName = "stranger", StrengthsPurchasedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         var owner = Controller(db, "owner");
         var created = Assert.IsType<CreatedAtActionResult>(await owner.Create(new(" 表達需要 ", " 補充 ", ["勇氣", " 勇氣 "])));
@@ -44,10 +45,10 @@ public sealed class StrengthEntryTests
         var updated = Assert.IsType<StrengthResponse>(Assert.IsType<OkObjectResult>(await owner.Update(entry.Id, new("休息", "", []))).Value);
         Assert.Equal(entry.CreatedAt, updated.CreatedAt);
         Assert.Empty(updated.Tags);
-        Assert.Equal(1, (await db.Users.AsNoTracking().SingleAsync()).StrengthEntryCount);
+        Assert.Equal(1, (await db.Users.AsNoTracking().SingleAsync(user => user.Id == "owner")).StrengthEntryCount);
         Assert.IsType<NoContentResult>(await owner.Delete(entry.Id));
         Assert.IsType<NotFoundResult>(await owner.Delete(entry.Id));
-        var user = await db.Users.AsNoTracking().SingleAsync();
+        var user = await db.Users.AsNoTracking().SingleAsync(user => user.Id == "owner");
         Assert.Equal(0, user.StrengthEntryCount);
         Assert.Equal(3, user.DiaryEntryCount);
         Assert.Empty(db.StrengthEntries);
@@ -60,7 +61,7 @@ public sealed class StrengthEntryTests
         await connection.OpenAsync();
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).Options);
         await db.Database.EnsureCreatedAsync();
-        db.Users.Add(new ApplicationUser { Id = "owner", UserName = "owner", StrengthEntryCount = 500 });
+        db.Users.Add(new ApplicationUser { Id = "owner", UserName = "owner", StrengthEntryCount = 500, StrengthsPurchasedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         var controller = Controller(db, "owner");
         foreach (var request in new UpsertStrengthRequest[] {
@@ -73,12 +74,65 @@ public sealed class StrengthEntryTests
     }
 
     [Fact]
+    public async Task FreeAccount_CanCheckPurchaseStatus_AndSimulationIsDisabledOutsideDevelopment()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
+                services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(connection));
+                services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                    options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+                }).AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+            });
+        });
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.Users.Add(new ApplicationUser { Id = "security-test-user", UserName = "test" });
+            await db.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/strength-purchase")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/strength-purchase/simulation", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task FreeAccount_CanCreateTenEntries_AndNeedsPurchaseForTheEleventh()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var user = new ApplicationUser { Id = "owner", UserName = "owner" };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        var controller = Controller(db, "owner");
+        for (var i = 0; i < 10; i++)
+            Assert.IsType<CreatedAtActionResult>(await controller.Create(new($"事件 {i}", "", [])));
+        Assert.Equal(402, Assert.IsType<ObjectResult>(await controller.Create(new("第十一件", "", []))).StatusCode);
+
+        user.StrengthsPurchasedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        Assert.IsType<CreatedAtActionResult>(await controller.Create(new("解鎖後新增", "", [])));
+    }
+
+    [Fact]
     public async Task List_IsOwned_Bounded_AndOrdered()
     {
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         db.StrengthEntries.AddRange(Enumerable.Range(0, 60).Select(i => new StrengthEntry {
             Id = Guid.NewGuid(), UserId = "owner", Event = i.ToString(), CreatedAt = DateTimeOffset.UtcNow.AddMinutes(i) }));
         db.StrengthEntries.Add(new StrengthEntry { Id = Guid.NewGuid(), UserId = "other", Event = "private" });
+        db.Users.Add(new ApplicationUser { Id = "owner", UserName = "owner", StrengthsPurchasedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         var controller = Controller(db, "owner");
         var entries = Assert.IsAssignableFrom<IEnumerable<StrengthResponse>>(Assert.IsType<OkObjectResult>(await controller.List(2, 20)).Value).ToArray();
@@ -114,7 +168,7 @@ public sealed class StrengthEntryTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.EnsureCreatedAsync();
-            db.Users.Add(new ApplicationUser { Id = "security-test-user", UserName = "test" });
+            db.Users.Add(new ApplicationUser { Id = "security-test-user", UserName = "test", StrengthsPurchasedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

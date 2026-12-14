@@ -10,6 +10,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 {
     public DbSet<DiaryEntry> DiaryEntries => Set<DiaryEntry>();
     public DbSet<StrengthEntry> StrengthEntries => Set<StrengthEntry>();
+    public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -29,6 +30,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
                     tags => tags.ToArray()));
             entity.HasIndex(entry => new { entry.UserId, entry.CreatedAt, entry.Id });
             entity.HasOne(entry => entry.User).WithMany().HasForeignKey(entry => entry.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PaymentOrder>(entity =>
+        {
+            entity.HasIndex(order => order.OrderId).IsUnique();
+            entity.HasIndex(order => order.TransactionId).IsUnique();
+            entity.HasOne(order => order.User).WithMany().HasForeignKey(order => order.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

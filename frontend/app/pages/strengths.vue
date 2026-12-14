@@ -4,6 +4,13 @@ type StrengthEntry = { id: string; event: string; notes: string; tags: string[];
 const auth = useAuthStore()
 const { $api } = useNuxtApp()
 const ready = ref(false)
+const purchaseReady = ref(false)
+const purchased = ref(false)
+const canSimulate = ref(false)
+const entryCount = ref(0)
+const purchaseBusy = ref(false)
+const purchaseMessage = ref('')
+const purchasePrompt = ref(false)
 const loading = ref(false)
 const entries = ref<StrengthEntry[]>([])
 const message = ref('')
@@ -65,8 +72,37 @@ async function load() {
   } catch (error) { message.value = errorText(error, '紀錄目前無法載入，請稍後重試。') }
   finally { loading.value = false }
 }
+async function loadPurchase() {
+  const status = await $api<{ purchased: boolean; canSimulate: boolean; entryCount: number }>('/api/strength-purchase')
+  purchased.value = status.purchased
+  canSimulate.value = status.canSimulate
+  entryCount.value = status.entryCount
+  purchaseReady.value = true
+}
+async function startPurchase() {
+  purchaseBusy.value = true
+  purchaseMessage.value = ''
+  try {
+    const result = await $api<{ paymentUrl: string }>('/api/strength-purchase/request', { method: 'POST' })
+    window.location.assign(result.paymentUrl)
+  } catch (error) {
+    purchaseMessage.value = errorText(error, '目前無法建立付款，請稍後再試。')
+    purchaseBusy.value = false
+  }
+}
+async function toggleSimulation() {
+  purchaseBusy.value = true
+  try {
+    const status = await $api<{ purchased: boolean }>('/api/strength-purchase/simulation', { method: 'POST' })
+    purchased.value = status.purchased
+    await loadPurchase()
+    await load()
+  } catch (error) { purchaseMessage.value = errorText(error, '測試狀態切換失敗。') }
+  finally { purchaseBusy.value = false }
+}
 function open(entry?: StrengthEntry) {
   if (busy.value) return
+  if (!entry && !purchased.value && entryCount.value >= 10) { purchaseMessage.value = ''; purchasePrompt.value = true; return }
   if (hasDraft.value && editingId.value === (entry?.id ?? null)) { editing.value = true; message.value = ''; return }
   hasDraft.value = true
   editingId.value = entry?.id ?? null
@@ -116,6 +152,7 @@ async function save() {
     const index = entries.value.findIndex(entry => entry.id === saved.id)
     if (index >= 0) entries.value[index] = saved
     else entries.value.unshift(saved)
+    if (index < 0) entryCount.value++
     filter.value = ''
     editing.value = false
     hasDraft.value = false
@@ -131,6 +168,7 @@ async function remove(id: string) {
   try {
     await $api(`/api/strength-entries/${id}`, { method: 'DELETE', timeout: 15000 })
     entries.value = entries.value.filter(entry => entry.id !== id)
+    entryCount.value = Math.max(0, entryCount.value - 1)
     deletingId.value = null
     if (filter.value && !entries.value.some(entry => entry.tags.includes(filter.value))) filter.value = ''
     notice.value = '紀錄已刪除。'
@@ -139,7 +177,10 @@ async function remove(id: string) {
 }
 function date(value: string) { return new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium' }).format(new Date(value)) }
 onMounted(async () => {
-  if (await auth.requireUser()) await load()
+  if (await auth.requireUser()) {
+    try { await loadPurchase(); await load() }
+    catch (error) { purchaseMessage.value = errorText(error, '目前無法確認解鎖狀態。') }
+  }
   ready.value = true
 })
 watch(signedIn, (value) => { if (!value) {
@@ -153,8 +194,13 @@ watch(signedIn, (value) => { if (!value) {
   <section v-if="!ready" key="loading" class="scene compact-scene" role="status"><span class="journal-spinner" aria-hidden="true" /><p class="page-loading-caption">載入力量紀錄</p></section>
   <LoginPrompt v-else-if="!signedIn" key="login" eyebrow="看見我的力量" description="完成登入，儲存/回顧自己成功的經驗，很小的事也是成功的證據。" />
 
+  <section v-else-if="!purchaseReady" key="purchase-loading" class="scene compact-scene" role="status"><span class="journal-spinner" aria-hidden="true" /><p class="page-loading-caption">載入力量紀錄</p></section>
+
   <section v-else key="strengths-home" class="scene strengths-scene">
     <header class="strengths-heading"><div><p class="eyebrow">看見我的力量</p><h2>這些成功經驗，也是我的一部分。</h2><p class="lead">練習每天早上寫下三件你做得好的事情，也許你擅長寫作，或是你總是守時、幽默風趣等。累積起來能拿來反駁內在批評者的材料會越來越多。</p></div></header>
+    <p v-if="purchaseMessage && !purchasePrompt" role="alert" class="strengths-message">{{ purchaseMessage }}</p>
+    <p class="strengths-limit" aria-live="polite">{{ purchased ? `已解鎖・${entryCount} 件紀錄` : `免費版 ${entryCount} / 10 件` }}</p>
+    <p v-if="canSimulate" class="purchase-simulation">開發測試：<button class="text-button" :disabled="purchaseBusy" @click="toggleSimulation">{{ purchased ? '重設為未購買' : '模擬為已購買' }}</button></p>
     <p v-if="message && !editing" role="alert" class="strengths-message">{{ message }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <button v-if="message && !editing" class="text-button" :disabled="loading || busy" @click="load">{{ loading ? '載入中…' : '重新載入' }}</button>
@@ -237,6 +283,18 @@ watch(signedIn, (value) => { if (!value) {
   </section>
   </Transition>
   <Teleport to="body">
+    <div v-if="purchasePrompt" class="journal-modal-backdrop" role="presentation" @click.self="purchasePrompt = false">
+      <section class="journal-modal purchase-prompt" role="dialog" aria-modal="true" aria-labelledby="purchase-prompt-title" aria-describedby="purchase-prompt-description" tabindex="-1" @keydown.esc.stop="purchasePrompt = false">
+        <p class="section-kicker">免費體驗</p>
+        <h2 id="purchase-prompt-title">已記錄 10 件事</h2>
+        <p id="purchase-prompt-description">免費版最多可記錄 10 件事。一次付費 NT$50，即可永久解鎖更多事件紀錄、特質標籤與回顧功能。</p>
+        <p v-if="purchaseMessage" role="alert">{{ purchaseMessage }}</p>
+        <div class="journal-modal-actions">
+          <button type="button" class="secondary" :disabled="purchaseBusy" @click="purchasePrompt = false">稍後再說</button>
+          <button type="button" class="modal-delete-button" :disabled="purchaseBusy" @click="startPurchase">{{ purchaseBusy ? '前往付款中…' : 'LINE Pay 解鎖 NT$50' }}</button>
+        </div>
+      </section>
+    </div>
     <div v-if="deletingId && !busy" class="journal-modal-backdrop" role="presentation">
       <section class="journal-modal" role="alertdialog" aria-modal="true" aria-labelledby="strength-delete-title" aria-describedby="strength-delete-description">
         <p class="section-kicker">刪除紀錄</p>
@@ -264,6 +322,7 @@ watch(signedIn, (value) => { if (!value) {
 .strengths-heading .eyebrow { display:inline-block; width:fit-content; transform:none; }
 .strengths-heading h2 { font-size:clamp(1.6rem,4vw,2.6rem); }
 .strengths-heading .lead { max-width:650px; }
+.strengths-limit { margin:10px 0; color:var(--color-brand-muted); font-size:.85rem; }
 .traits-overview { margin-top:20px; padding:24px; border:1px solid var(--color-brand-grid); border-radius:16px; background:var(--color-brand-surface); box-shadow:0 2px 8px var(--color-brand-shadow-faint); }
 .traits-overview h3 { margin:0; font-size:1.05rem; font-weight:600; }
 .traits-description { margin:8px 0 20px; color:var(--color-brand-muted); font-size:.8rem; line-height:1.7; }

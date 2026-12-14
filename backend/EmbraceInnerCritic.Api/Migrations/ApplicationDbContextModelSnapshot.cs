@@ -79,6 +79,9 @@ namespace EmbraceInnerCritic.Api.Migrations
                     b.Property<int>("StrengthEntryCount")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("StrengthsPurchasedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean");
 
@@ -171,6 +174,30 @@ namespace EmbraceInnerCritic.Api.Migrations
                     b.HasIndex("UserId", "CreatedAt", "Id");
 
                     b.ToTable("StrengthEntries");
+                });
+
+            modelBuilder.Entity("EmbraceInnerCritic.Api.Models.PaymentOrder", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid");
+                    b.Property<int>("Amount").HasColumnType("integer");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<DateTimeOffset?>("PaidAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("OrderId").IsRequired().HasColumnType("text");
+                    b.Property<string>("Status").IsRequired().HasColumnType("text");
+                    b.Property<string>("TransactionId").HasColumnType("text");
+                    b.Property<string>("UserId").IsRequired().HasColumnType("text");
+                    b.HasKey("Id");
+                    b.HasIndex("OrderId").IsUnique();
+                    b.HasIndex("TransactionId").IsUnique();
+                    b.HasIndex("UserId");
+                    b.ToTable("PaymentOrders");
+                });
+
+            modelBuilder.Entity("EmbraceInnerCritic.Api.Models.PaymentOrder", b =>
+                {
+                    b.HasOne("EmbraceInnerCritic.Api.Models.ApplicationUser", "User")
+                        .WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>

@@ -10,6 +10,11 @@ public sealed class AntiforgeryValidationFilter(IAntiforgery antiforgery)
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var method = context.HttpContext.Request.Method;
+        var endpoint = context.ActionDescriptor.RouteValues;
+        if (endpoint.TryGetValue("controller", out var controller)
+            && endpoint.TryGetValue("action", out var action)
+            && controller == "StrengthPurchase" && action == "Confirm")
+            return;
         if (HttpMethods.IsGet(method)
             || HttpMethods.IsHead(method)
             || HttpMethods.IsOptions(method)

@@ -41,9 +41,18 @@ public sealed class StrengthEntriesController(ApplicationDbContext database) : C
     {
         if (!Valid(request)) return BadRequest(new { error = "請填寫 1 至 2000 字的事件；補充最多 4000 字、標籤最多 10 個，每個 1 至 24 字。" });
         await using var transaction = await database.Database.BeginTransactionAsync();
-        var reserved = await database.Users.Where(user => user.Id == UserId && user.StrengthEntryCount < 500)
+        var reserved = await database.Users.Where(user => user.Id == UserId && user.StrengthEntryCount < 500
+                && (user.StrengthsPurchasedAt != null || user.StrengthEntryCount < 10))
             .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.StrengthEntryCount, user => user.StrengthEntryCount + 1));
-        if (reserved == 0) return StatusCode(429, new { error = "每個帳號最多可儲存 500 筆力量紀錄。" });
+        if (reserved == 0)
+        {
+            var user = await database.Users.AsNoTracking().Where(user => user.Id == UserId)
+                .Select(user => new { user.StrengthEntryCount, user.StrengthsPurchasedAt }).SingleOrDefaultAsync();
+            if (user is null) return Unauthorized();
+            if (user.StrengthsPurchasedAt is null && user.StrengthEntryCount >= 10)
+                return StatusCode(402, new { error = "免費版最多可記錄 10 件事，解鎖後即可繼續新增。" });
+            return StatusCode(429, new { error = "每個帳號最多可儲存 500 筆力量紀錄。" });
+        }
         var entry = new StrengthEntry { Id = Guid.NewGuid(), UserId = UserId, CreatedAt = DateTimeOffset.UtcNow };
         Apply(entry, request);
         database.StrengthEntries.Add(entry);
