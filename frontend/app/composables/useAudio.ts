@@ -3,8 +3,8 @@ let ambientAudio: HTMLAudioElement | null = null
 let ambientFadeTimer: number | null = null
 
 export function useAudio() {
-  const soundOn = useState('audio-sound-on', () => true)
-  const effectsOn = useState('audio-effects-on', () => true)
+  const soundOn = useState('audio-sound-on', () => false)
+  const effectsOn = useState('audio-effects-on', () => false)
 
   function ensureAudio() {
     if (!import.meta.client) return null
