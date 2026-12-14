@@ -7,10 +7,12 @@
 1. 登入 Render，選擇 **New > Blueprint**。
 2. 連接 GitHub repository `embrace-inner-critic`。
 3. Render 會讀取根目錄的 `render.yaml`，建立 `embrace-inner-critic-staging` Web Service。
-4. 在建立畫面輸入以下三個 Secret：
+4. 在建立畫面輸入以下 Secret：
    - `ConnectionStrings__DefaultConnection`
    - `Authentication__Google__ClientId`
    - `Authentication__Google__ClientSecret`
+   - `Authentication__LinePay__ChannelId`（Sandbox 通道 ID）
+   - `Authentication__LinePay__ChannelSecret`（Sandbox 通道密鑰）
 5. 等待部署完成，確認 `/health` 回傳 `{ "status": "ok" }`。
 
 不要將 Secret 寫入 `render.yaml`、`.env` 或 Git repository。
@@ -30,6 +32,8 @@ https://embrace-inner-critic-staging.onrender.com/signin-google
 ```
 
 OAuth consent screen 維持 Testing，並只加入需要測試的 Google 帳號。不要把測試站當作公開服務。
+
+手機測試網址：[https://embrace-inner-critic-staging.onrender.com/strengths](https://embrace-inner-critic-staging.onrender.com/strengths)。Render 服務使用 `Staging` 環境；只有 `LinePay__EnableSimulation=true` 時，登入後才會顯示開發測試的購買狀態切換。正式環境不會啟用這個切換。
 
 ## 部署後檢查
 

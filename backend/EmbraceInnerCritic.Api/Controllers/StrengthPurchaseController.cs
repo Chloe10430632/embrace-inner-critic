@@ -23,6 +23,8 @@ public sealed class StrengthPurchaseController(
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException();
     private string SandboxUrl => "https://sandbox-api-pay.line.me";
     private string FrontendBaseUrl => (configuration["Frontend:BaseUrl"] ?? "http://localhost:3000").TrimEnd('/');
+    private bool SimulationEnabled => configuration.GetValue<bool>("LinePay:EnableSimulation")
+        && (environment.IsDevelopment() || environment.IsStaging());
 
     [HttpGet]
     public async Task<IActionResult> Status()
@@ -32,7 +34,7 @@ public sealed class StrengthPurchaseController(
         if (user is null) return Unauthorized();
         return Ok(new { purchased = user.StrengthsPurchasedAt != null, user.StrengthsPurchasedAt,
             entryCount = user.StrengthEntryCount, freeLimit = 10,
-            canSimulate = environment.IsDevelopment() && configuration.GetValue<bool>("LinePay:EnableSimulation") });
+            canSimulate = SimulationEnabled });
     }
 
     [HttpPost("request")]
@@ -104,7 +106,7 @@ public sealed class StrengthPurchaseController(
     [HttpPost("simulation")]
     public async Task<IActionResult> SimulatePurchase()
     {
-        if (!environment.IsDevelopment() || !configuration.GetValue<bool>("LinePay:EnableSimulation")) return NotFound();
+        if (!SimulationEnabled) return NotFound();
         var user = await database.Users.SingleOrDefaultAsync(item => item.Id == UserId);
         if (user is null) return Unauthorized();
         user.StrengthsPurchasedAt = user.StrengthsPurchasedAt is null ? DateTimeOffset.UtcNow : null;

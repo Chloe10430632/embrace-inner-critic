@@ -6,6 +6,8 @@ services:
     healthCheckPath: /health
     autoDeployTrigger: commit
     envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Staging
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
       - key: ConnectionStrings__DefaultConnection
@@ -14,6 +16,12 @@ services:
         sync: false
       - key: Authentication__Google__ClientSecret
         sync: false
+      - key: Authentication__LinePay__ChannelId
+        sync: false
+      - key: Authentication__LinePay__ChannelSecret
+        sync: false
+      - key: LinePay__EnableSimulation
+        value: "true"
       - key: Frontend__BaseUrl
         value: https://embrace-inner-critic-staging.onrender.com
       - key: AllowedHosts
