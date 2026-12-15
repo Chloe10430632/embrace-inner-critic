@@ -1,96 +1,115 @@
 # 擁抱內在批評者
 
-> Embrace Your Inner Critic
+### Embrace Your Inner Critic
 
-一個低干擾且具有互動感的引導式反省日記網站，幫助使用者辨認內在批評者的聲音，逐步看見觸發情境、情緒、行為與過去經驗之間可能存在的模式。
+一個低干擾、一次一題的引導式自我覺察日記。陪伴使用者辨認內在批評者的聲音，記錄觸發情境、情緒與行為，並自行探索可能的經驗連結。
 
-## 為什麼做這個產品
+![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt.js&logoColor=white) ![Vue 3](https://img.shields.io/badge/Vue-3-42B883?logo=vuedotjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-10-512BD4?logo=dotnet&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?logo=postgresql&logoColor=white)
 
-一般筆記工具雖然彈性高，使用者卻需要自行「建立格式」、「標籤」與「整理流程」，也容易受到其他工作和通知干擾。
+**開發與測試中** · [產品定義](PRODUCT.md) · [部署說明](DEPLOYMENT.md) · [後端設定](backend/README.md)
 
-對不熟悉內在批評者的人而言，更困難的是不知道該記錄什麼，也可能把批評性的自動想法直接認成自己的身分或客觀事實。
+![產品首頁](docs/portfolio/media/hero-desktop.png)
 
-「擁抱內在批評者」希望降低開始書寫與持續覺察的成本，讓使用者像探索一張自己的內在地圖，一次回答一個問題，不被要求寫得完整、正向或正確。
+> 這不是空白筆記，也不要求使用者立刻找出「正確答案」。每次只看一個問題；不知道、跳過或先停下來，都可以。
 
-## 第一版產品範圍
+<details>
+<summary>目錄</summary>
 
-第一版只做一項核心功能：**互動式引導反省日記**。
+- [產品想解決的問題](#產品想解決的問題)
+- [目前可以做什麼](#目前可以做什麼)
+- [主要畫面](#主要畫面)
+- [產品原則與安全界線](#產品原則與安全界線)
+- [技術架構](#技術架構)
+- [本機啟動](#本機啟動)
+- [測試環境](#測試環境)
+- [目前進度與待驗證事項](#目前進度與待驗證事項)
+- [專案文件](#專案文件)
 
-目前體驗如下：
+</details>
 
-1. 從一頁式首頁了解產品起點、內在批評者可能的形成脈絡、五階段練習方向與產品界線。
-2. 透過簡短動畫認識內在批評者。
-3. 使用者替自己的內在批評者取名，之後可隨時從右上角選單修改。
-4. 以簡短心理教育知道習慣的反應有機會透過練習改變。
-5. 使用 Google 登入後，一次一題完成六個覺察步驟：
-   - 什麼情況觸發了他？
-   - 他說了哪一句感受最強烈的話？
-   - 情緒受到了什麼影響？
-   - 行為受到了什麼影響？
-   - 這顆自我批判的種子可能讓我想到哪段較早的經驗？
-   - 此刻可以如何轉化這個聲音？
-6. 將草稿或完成紀錄儲存到帳號，並在完成後點亮一個新的地圖節點。
-7. 在單篇日記回顧頁返回修改或回到日記清單；也可從已完成日記接著記錄重新框架、微小行動與行動後感受，並在追蹤進展頁並排回看不同情境與轉化歷程。
+## 產品想解決的問題
 
-首頁同時說明完整方法的五個方向：識別、檢視、質問、重新定位與和解。目前可操作的日記聚焦前兩個階段，完成後可選擇進行重新框架、微小行動與行動後感受的進展追蹤；這不代表後三個完整階段已經提供。
+一般筆記工具彈性很高，但使用者得自行決定寫什麼、如何分類，以及怎麼從混亂的感受中找出可觀察的線索。情緒升高時，這些額外決定可能讓人更難開始。
 
-書寫時可以返回前題、儲存草稿並離開；「種子」與「重新框架」題可直接跳過。使用者的原始文字不由 AI 代寫、改寫或補完。
+「擁抱內在批評者」把反省日記拆成小而明確的步驟，幫助使用者逐步分開「發生了什麼」、「內在批評者說了什麼」，以及情緒和行為如何受到影響。產品提供覺察與紀錄空間，不替使用者下結論。
 
-## 看見我的力量
+### 引導式覺察日記
 
-新增獨立的 `/strengths` 頁面，從主要導覽進入，記錄值得肯定的具體事件、選填特質標籤與補充。支援新增、修改、刪除、依特質篩選及相關紀錄筆數回顧；筆數不是特質強弱評分。此功能不改動六題覺察日記與追蹤進展流程。
+使用者可以先透過短動畫認識並替內在批評者命名，再登入並逐題記錄：
 
-啟用前須經授權套用 `AddStrengthEntries` EF migration 並重新啟動後端。資料模型、限制與啟用說明見 [看見我的力量](docs/strengths.md)。
+1. 什麼情況觸發了他？
+2. 他說了哪一句感受最強烈的話？
+3. 情緒受到了什麼影響？
+4. 行為受到了什麼影響？
+5. 這顆自我批判的種子可能讓我想到哪段較早的經驗？
+6. 此刻可以如何轉化這個聲音？
 
-## 視覺與體驗方向
+首頁介紹完整五階段方向：識別、檢視、質問、重新定位與和解。
+目前可操作的核心日記聚焦識別與檢視。
 
-- 視覺：白、綠、黑。
-- 字體：`Noto Sans TC`。
-- 互動：獨立插畫角色進場、探頭與位移動畫，以及卡片切換、足跡前進與地圖節點點亮。
-- 聲音：一首低干擾的正念冥想鋼琴背景音樂，以及輕柔可愛的按鈕音效。
-- 自主性：動畫、背景音樂與按鈕音效都能關閉。
-- 操作：黑、白兩種主要按鈕都有一致的綠色陰影與 hover 回饋；右上角聲音設定與導覽選單可點擊外部畫面收起。
-- 回饋：不使用排行榜、連續登入、失敗懲罰或愧疚式提醒。
+### 看見我的力量
 
-### 更換前端色票
+獨立的 [`/strengths`](frontend/app/pages/strengths.vue) 頁面可記錄具體成功經驗、補充文字與選填特質標籤，支援新增、修改、刪除、依特質篩選，以及回顧各特質的相關紀錄數。
 
-畫面色票集中在 `frontend/app/assets/css/main.css` 最上方的 Tailwind CSS 4 `@theme`。一般換色只需要修改以下三個 token，弱化文字、透明背景、格點及陰影會跟著主色衍生：
+筆數不代表特質強弱。標籤有九個分類、70 個預設詞彙，支援搜尋與自訂；詳見[特質與能力標籤](docs/strength-traits.md)。這項功能與日記及進展追蹤資料分開。
 
-```css
---color-brand-ink: #000000;
---color-brand-surface: #ffffff;
---color-brand-accent: #39ff14;
+目前介面呈現免費最多 10 筆、一次付費 NT$50 永久解鎖，帳號最多 500 筆。
+程式包含 LINE Pay Online API v4 Sandbox 付款請求及確認流程。
+
+## 主要畫面
+
+![內在批評者命名引導](docs/portfolio/media/onboarding.png)
+
+| 引導日記                                                     | 日記回顧                                             | 完成節點                                             |
+| ------------------------------------------------------------ | ---------------------------------------------------- | ---------------------------------------------------- |
+| ![日記問題與情緒標籤](docs/portfolio/media/journal-step.png) | ![日記回顧](docs/portfolio/media/journal-review.png) | ![點亮地圖節點](docs/portfolio/media/completion.png) |
+
+![手機版首頁](docs/portfolio/media/mobile-flow.png)
+
+以上為實際前端畫面，更多案例與架構素材見[作品集案例](docs/portfolio/CASE_STUDY.zh-TW.md)。
+
+## 產品原則與安全界線
+
+- 原始覺察文字由使用者自己書寫；不提供 AI 代寫、改寫或「正確答案」。
+- 探索早期經驗時使用可能性語氣，不判定原因、記憶真偽、他人意圖或核心信念。
+- 允許跳過、回答不確定、儲存草稿或停止，不以完成率、連續登入或排行榜催促使用者。
+- 產品提供自我覺察與紀錄，不提供疾病診斷、心理治療、醫療建議或危機介入，也不取代合格專業人員。
+- 開始書寫前與日記問題頁都有「我現在需要協助」入口，可手動開啟台灣安全協助頁。自動安全文字攔截尚未實作；產品不宣稱能準確評估危機、即時監控或主動報警。
+- 若有立即危險，請聯絡台灣緊急服務 `119`／`110`、衛生福利部 [`1925` 安心專線](https://dep.mohw.gov.tw/DOMHAOH/cp-4906-54077-107.html)，或能即時協助的可信任人士。
+- 隱私權政策可在登入前及登入後檢視，內容包含資料用途、服務供應商、保存與刪除方式及聯絡管道；登入者可自助刪除帳號與關聯日記、力量紀錄。
+- 日記可能包含高度敏感資料。正式公開前仍需完成資料保護設計、安全測試與必要的正式環境驗證。
+
+## 技術架構
+
+| 層級       | 技術                                                                        | 用途                                 |
+| ---------- | --------------------------------------------------------------------------- | ------------------------------------ |
+| 前端       | Nuxt 4、Vue 3、TypeScript                                                   | 引導流程、日記、力量紀錄與頁面狀態   |
+| 樣式與動畫 | Tailwind CSS 4、自訂 CSS、Vue Transition、CSS Animation、Web Animations API | 白綠黑視覺、RWD、角色與節點動畫      |
+| 聲音       | HTML Audio、Web Audio API                                                   | 背景音樂與操作音效                   |
+| 後端       | ASP.NET Core 10 Web API、ASP.NET Core Identity                              | Google 登入、日記與力量紀錄 API      |
+| 身分驗證   | Google OAuth、HttpOnly Cookie                                               | 登入與 Session 管理                  |
+| 資料存取   | Entity Framework Core 10                                                    | PostgreSQL 查詢與 migrations         |
+| 資料庫     | Supabase PostgreSQL                                                         | 使用者、日記、力量紀錄與付款訂單     |
+| 付款原型   | LINE Pay Online API v4 Sandbox                                              | 力量功能一次性解鎖流程；尚非正式金流 |
+| 測試       | xUnit、ASP.NET Core integration tests；前端自動化測試待加入                 | 後端 API 與安全回歸                  |
+
+資料流：
+
+```text
+Nuxt 網頁 → ASP.NET Core Web API → Entity Framework Core → Supabase PostgreSQL
 ```
 
-元件與其他樣式不得直接新增 hex、`rgb()` 或 Tailwind 內建色名；請使用 `text-brand-*`、`bg-brand-*` 等 utility，或在複雜自訂 CSS 中引用同一組 `--color-brand-*` token。插畫細節色也集中在同一個 `@theme` 區塊。瀏覽器的 `theme-color` 與靜態 `favicon.svg` 不會讀取 CSS 變數，若品牌主色改變，需同步更新這兩個非畫面樣式資產。
+![系統架構圖](docs/portfolio/architecture.svg)
 
-## 心理安全與產品限制
+後端負責 Google Cookie 身分驗證、依登入者限制資料存取、輸入與容量限制、分頁、每帳號 500 篇日記與 500 筆力量紀錄上限、rate limit，以及 Cookie 寫入操作的 CSRF 驗證。測試環境預定以單一 Render Web Service 同源提供前端與 API。GitHub Actions 自動建置與測試尚未建立。
 
-本產品是自我覺察與紀錄工具，不提供心理疾病診斷、心理治療、醫療建議或危機介入，也不取代合格心理專業人員。
+### 設計色票
 
-目前在開始書寫前與每個日記問題頁提供「我現在需要協助」入口，可手動前往台灣安全協助頁。自動安全文字攔截尚未實作；未來即使加入，文字規則也可能誤判或漏判，因此不宣稱系統能準確完成危機評估、即時監控或主動報警。
+色票定義於 `frontend/app/assets/css/main.css` 的 Tailwind CSS 4 `@theme` 區塊。品牌主色 token 預設為 `--color-brand-ink: #000000`、`--color-brand-surface: #ffffff` 與 `--color-brand-accent: #39ff14`；若更改主色，需一併檢查 `frontend/nuxt.config.ts` 的 `theme-color` 與 `frontend/public/favicon.svg`。
 
-若使用者正處於立即危險，應優先聯絡台灣緊急服務 `119`／`110`、衛生福利部 [`1925` 安心專線](https://dep.mohw.gov.tw/DOMHAOH/cp-4906-54077-107.html)，或身邊可信任且能即時提供協助的人。
+## 本機啟動
 
-日記可能包含高度敏感的個人資料。正式公開前，需要完成必要的資料保護設計與安全測試。
-
-## 預定技術架構
-
-| 層級       | 技術                                                           |
-| ---------- | -------------------------------------------------------------- |
-| 前端       | Nuxt 4、Vue 3、TypeScript                                      |
-| 樣式與互動 | Tailwind CSS 4、自訂 CSS、Vue Transition、Web Animations API   |
-| 聲音       | HTML Audio、Web Audio API                                      |
-| 後端       | ASP.NET Core 10 Web API                                        |
-| 身分驗證   | ASP.NET Core Identity、HttpOnly Cookie                         |
-| 資料存取   | Entity Framework Core 10                                       |
-| 資料庫     | Supabase 託管 PostgreSQL                                       |
-| 測試       | xUnit、ASP.NET Core integration tests；前端自動化測試待加入     |
-| 協作       | GitHub、GitHub Actions                                         |
-
-資料目前經由 `Nuxt → ASP.NET Core Web API → EF Core → PostgreSQL` 流動。瀏覽器不直接操作資料表；後端負責 Google Cookie 身分驗證、依登入者篩選日記、輸入與容量限制、分頁、每帳號日記額度、rate limit，以及 Cookie 寫入操作的 CSRF 驗證。自動安全文字攔截尚未實作。
-
-## 在本機預覽前端原型
+需要 Node.js 與 npm。啟動前端開發伺服器：
 
 ```bash
 cd frontend
@@ -98,107 +117,45 @@ npm install
 npm run dev
 ```
 
-開啟終端機顯示的本機網址。瀏覽器 `localStorage` 只保存初次引導完成狀態；目前的內在批評者名稱儲存在登入者資料中，可從右上角選單修改並跨瀏覽器同步。既有帳號會以最新建立的一篇日記名稱回填目前名稱。單篇日記仍在資料庫保留儲存當時的名稱欄位，讀取舊日記不會覆寫目前名稱。建立或查看日記時需要 Google 登入，日記草稿與完成紀錄透過 ASP.NET Core API 儲存在 Supabase PostgreSQL，支援新增、讀取、修改及刪除。後端、本機 Secret 與資料庫設定請見 [backend/README.md](backend/README.md)。
+使用終端機顯示的本機網址。建立或查看日記需要 Google 登入及可用的 ASP.NET Core API／資料庫；後端、Secret 與資料庫設定見[後端設定](backend/README.md)。
 
-可執行的前端驗證：
+前端可執行的型別檢查與建置：
 
 ```bash
 npm run typecheck
 npm run build
 ```
 
-## 測試環境部署
+## 測試環境
 
-測試環境使用單一 Render Web Service，同一個 HTTPS 網址提供 Nuxt 前端與 ASP.NET Core API，資料庫沿用 Supabase PostgreSQL。部署步驟、Secret 清單、Google OAuth callback 與驗證方式請見 [DEPLOYMENT.md](DEPLOYMENT.md)。
+測試環境使用單一 Render Web Service，透過同一 HTTPS 網址提供 Nuxt 前端與 ASP.NET Core API，資料庫使用 Supabase PostgreSQL。Google OAuth、環境變數、Secret、LINE Pay Sandbox 設定與部署後檢查見[測試環境部署說明](DEPLOYMENT.md)。測試站僅供功能驗證，不應存放無法接受外洩的真實日記。
 
-## 代辦清單
+目前程式碼與部署設定存在，不等於目標環境已完成驗證。遠端 migrations、Google OAuth、日記 CRUD 及 Sandbox 付款需依部署文件在目標環境逐項確認。
 
-本專案目前已有可操作的 Nuxt 前端、Google 登入與日記 API，並提供自助刪除帳號及隱私權政策。功能仍屬開發與測試階段；自動安全文字攔截、前端自動化測試與完整上線驗證尚未完成。
+## 目前進度與待驗證事項
 
-### 產品與內容
+### 已有程式實作
 
-- [x] 整理產品問題、願景與目標使用者。
-- [x] 將第一版收斂為互動式引導反省日記。
-- [x] 定義六題識別與檢視流程。
-- [x] 定義視覺、動畫與聲音方向。
-- [x] 決定使用者只能替內在批評者取名，第一版不自訂外觀。
-- [x] 確認「擁抱內在批評者」與 `Embrace Your Inner Critic` 為正式名稱。
-- [x] 完成第一版頁面流程與動畫分鏡初稿。
-- [x] 撰寫兩段初次使用心理教育文案初稿。
-- [x] 撰寫安全協助頁面文案初稿。
-- [x] 建立一頁式產品首頁，說明產品起點、形成脈絡、五階段方向、痛點與使用界線。
-- [x] 在首頁區分目前提供的「識別、檢視」與尚在開發的後三階段。
-- [x] 加入 Buy Me a Coffee 外部支持連結；首頁分享按鈕已移除。
+- 一頁式產品首頁、兩段初次使用心理教育動畫、內在批評者命名與名稱修改。
+- Google 登入、六題日記、草稿與完成紀錄 CRUD、回顧、五步進展追蹤及總覽。
+- 力量紀錄 CRUD、特質搜尋與篩選、紀錄數回顧、免費額度與 LINE Pay Sandbox 解鎖原型。
+- 自助刪除帳號與關聯紀錄、隱私權政策、日記流程中的安全協助入口。
+- API 登入者資料篩選、Cookie 寫入操作 CSRF 驗證、rate limit、request size、分頁及帳號額度限制。
 
-### 互動前端原型
+### 尚待完成或環境驗證
 
-- [x] 建立 Nuxt 4、Vue 3、TypeScript 前端原型。
-- [x] 導入 Tailwind CSS 4，保留複雜動畫所需的少量自訂 CSS。
-- [x] 建立白綠黑設計變數與 `Noto Sans TC` 字體設定。
-- [x] 將程式繪製角色換成白、黑、亮綠的插畫素材。
-- [x] 製作內在批評者探頭、說話、分離及取名流程動畫。
-- [x] 製作六題逐步引導流程原型。
-- [x] 加入情緒與行為圓形 hashtag 標籤。
-- [x] 修正自訂情緒與行為標籤加入後未顯示的問題。
-- [x] 加入返回、儲存草稿離開，以及指定題目的跳過選項。
-- [x] 製作完成後點亮地圖節點的動畫。
-- [x] 加入每篇完成日記的五步進展追蹤與跨日記表格總覽。
-- [x] 在回顧頁提供返回日記清單入口，並為儲存與刪除顯示確認或處理中狀態。
-- [x] 統一目前批評者名稱來源，並在右上角選單提供修改入口。
-- [x] 統一黑白按鈕的 hover 與綠色陰影，讓右上角選單點擊外部時收起。
-- [x] 加入 CC0 正念冥想鋼琴背景音樂、按鈕音效與獨立開關。
-- [x] 加入 favicon。
-- [x] 完成引導動畫桌面版與手機版的置中及圖片裁切調整。
-- [x] 支援關閉動畫及 `prefers-reduced-motion`。
-- [ ] 完成鍵盤操作與螢幕閱讀器標示檢查。
-- [ ] 完成所有日記步驟的 RWD 檢查。
-- [ ] 以 Vitest 與 Nuxt Test Utils 驗證核心流程。
+- 確認力量紀錄及購買 migrations 已套用至目標資料庫，並完成 LINE Pay Sandbox 端到端測試。
+- 確認測試環境 Google OAuth、日記 CRUD 與資料隔離。
+- 完成日記流程 RWD、鍵盤操作與螢幕閱讀器檢查，並加入前端自動化測試。
+- 完成正式環境的隱私、安全與部署檢查；正式收費價格、退款條款與上線條件尚未確認。
+- 自動安全文字攔截尚未實作。
 
-### 後端與資料庫
-
-- [x] 建立 ASP.NET Core 10 Web API。
-- [x] 建立 ASP.NET Core Identity 與 Google 登入、登出流程。
-- [x] 建立 PostgreSQL schema 與 EF Core migrations。
-- [x] 隨日記儲存內在批評者名稱、日記內容與自訂標籤。
-- [ ] 將聲音偏好儲存到帳號。
-- [x] 實作新增、讀取、編輯及刪除自己的日記。
-- [ ] 驗證使用者無法讀寫其他人的資料。
-- [x] 提供自助刪除帳號流程，並確認關聯日記與力量紀錄會隨帳號刪除。
-- [x] 加入日記流程中的主動求助入口與台灣安全協助頁。
-- [ ] 加入自動安全文字攔截。
-- [ ] 以 xUnit 與整合測試驗證權限、資料讀寫及安全分流。
-
-### 安全、隱私與營運
-
-- [ ] 完成資料最小化與威脅模型。
-- [ ] 確認傳輸、資料庫與備份的保護方式。
-- [x] 實作 Cookie、CSRF、明確 CORS origin allowlist、日記 rate limit、request size、分頁與帳號額度限制。
-- [ ] 完成正式環境 Session、Cookie、Data Protection keys 與錯誤紀錄策略驗證。
-- [ ] 避免日記內容出現在分析工具、一般應用日誌或錯誤追蹤中。
-- [x] 撰寫並公開隱私權政策（`/privacy`）。
-- [ ] 撰寫使用條款與完整資料蒐集告知內容。
-- [ ] 取得台灣個人資料與服務責任的法律專業意見。
-- [ ] 確認音樂、音效、字體與插圖的商用授權。
-
-### 商業與發布
-
-- [ ] 驗證免費體驗額度與付費價值。
-- [ ] 決定訂閱價格及付款服務。
-- [ ] 選擇正式部署平台與資料存放地區。
-- [ ] 建立 GitHub Actions 自動建置與測試。
-- [ ] 建立測試環境並完成發布前檢查。
-- [ ] 決定公開原始碼授權方式並加入 `LICENSE`。
-- [x] 建立公開 GitHub repository：`embrace-inner-critic`。
-
-## 文件
+## 專案文件
 
 - [產品定義與 PRD](PRODUCT.md)
-- [第一版頁面流程、動畫分鏡與文案](UX_STORYBOARD.md)
-
-## 專案狀態
-
-第一個可操作的產品切片已完成，包含一頁式產品首頁、聲音選擇、插畫式心理教育動畫、可從選單修改的角色名稱、Google 登入、六題日記、五步進展追蹤、標籤互動、草稿／完成紀錄 CRUD、回顧及返回日記清單、節點點亮動畫及安全協助頁。登入者可從右上角選單刪除帳號與關聯紀錄；隱私權政策可從登入前頁面及選單開啟。首頁提供 Buy Me a Coffee 外部支持連結，分享按鈕已移除。引導場景使用無損 WebP 插畫，角色可分層位移；初次登場則以小黑人從牆後探頭並搭配泡泡文字呈現。
-
-背景音樂目前使用 CC0 授權的 `Mystical Piano`，在 1 分 35 秒處循環；來源與授權紀錄位於 `frontend/public/audio/CREDITS.md`。按鈕音效仍由 Web Audio API 即時產生。
-
-目前已可使用 Google 登入並將日記儲存到 Supabase PostgreSQL；連線字串與 OAuth 憑證不進入版本控制。API 已加入登入者資料篩選、Cookie 寫入操作的 CSRF 驗證、rate limit、request size、分頁與每帳號 500 篇額度。安全頁可手動開啟，但尚未實作自動安全文字攔截；所有日記步驟仍需完成完整 RWD 與無障礙檢查。Render 設定與程式碼已存在，但遠端 migration、Google OAuth 與完整 CRUD 是否在測試環境端到端通過，仍須依 [DEPLOYMENT.md](DEPLOYMENT.md) 實際驗證。
+- [頁面流程、動畫分鏡與文案](UX_STORYBOARD.md)
+- [看見我的力量功能與資料限制](docs/strengths.md)
+- [特質與能力標籤來源](docs/strength-traits.md)
+- [測試環境部署](DEPLOYMENT.md)
+- [後端本機設定](backend/README.md)
+- [作品集案例研究](docs/portfolio/CASE_STUDY.zh-TW.md)
