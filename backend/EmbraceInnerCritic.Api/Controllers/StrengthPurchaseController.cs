@@ -49,7 +49,7 @@ public sealed class StrengthPurchaseController(
         if (user is null) return Unauthorized();
         if (user.StrengthsPurchasedAt is not null) return Conflict(new { error = "此帳號已解鎖。" });
 
-        var orderId = $"ST_{Guid.NewGuid():N}";
+        var orderId = $"ST_{Guid.NewGuid():N}"[..30];
         database.PaymentOrders.Add(new PaymentOrder { Id = Guid.NewGuid(), UserId = UserId, OrderId = orderId,
             Amount = Price, CreatedAt = DateTimeOffset.UtcNow, PaymentProvider = "NewebPay" });
         await database.SaveChangesAsync();
