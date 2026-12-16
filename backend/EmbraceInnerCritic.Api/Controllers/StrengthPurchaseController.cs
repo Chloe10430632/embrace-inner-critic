@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -69,7 +70,9 @@ public sealed class StrengthPurchaseController(
             ["ReturnURL"] = $"{apiBaseUrl}/api/strength-purchase/return",
             ["ClientBackURL"] = $"{FrontendBaseUrl}/strengths?payment=cancelled"
         };
-        var tradeInfo = Encrypt(JsonSerializer.Serialize(fields));
+        var tradeData = string.Join("&", fields.Select(field =>
+            $"{WebUtility.UrlEncode(field.Key)}={WebUtility.UrlEncode(field.Value)}"));
+        var tradeInfo = Encrypt(tradeData);
         var hashKey = configuration["NewebPay:HashKey"]!;
         var hashIv = configuration["NewebPay:HashIv"]!;
         var tradeSha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
