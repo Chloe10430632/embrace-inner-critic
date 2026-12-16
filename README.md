@@ -53,7 +53,7 @@
 筆數不代表特質強弱。標籤有九個分類、70 個預設詞彙，支援搜尋與自訂；詳見[特質與能力標籤](docs/strength-traits.md)。這項功能與日記及進展追蹤資料分開。
 
 目前介面呈現免費最多 10 筆、一次付費 NT$50 永久解鎖，帳號最多 500 筆。
-程式包含 LINE Pay Online API v4 Sandbox 付款請求及確認流程。
+程式包含藍新金流 MPG 測試區付款流程；付款由藍新背景通知驗證後更新解鎖，正式收款需由藍新核發商店憑證後設定。
 
 ## 主要畫面
 
@@ -89,7 +89,7 @@
 | 身分驗證   | Google OAuth、HttpOnly Cookie                                               | 登入與 Session 管理                  |
 | 資料存取   | Entity Framework Core 10                                                    | PostgreSQL 查詢與 migrations         |
 | 資料庫     | Supabase PostgreSQL                                                         | 使用者、日記、力量紀錄與付款訂單     |
-| 付款原型   | LINE Pay Online API v4 Sandbox                                              | 力量功能一次性解鎖流程；尚非正式金流 |
+| 付款原型   | 藍新金流 MPG 測試區                                                         | 力量功能一次性解鎖流程；尚非正式金流 |
 | 測試       | xUnit、ASP.NET Core integration tests；前端自動化測試待加入                 | 後端 API 與安全回歸                  |
 
 資料流：
@@ -127,7 +127,7 @@ npm run build
 
 ## 測試環境
 
-測試環境使用單一 Render Web Service，透過同一 HTTPS 網址提供 Nuxt 前端與 ASP.NET Core API，資料庫使用 Supabase PostgreSQL。Google OAuth、環境變數、Secret、LINE Pay Sandbox 設定與部署後檢查見[測試環境部署說明](DEPLOYMENT.md)。測試站僅供功能驗證，不應存放無法接受外洩的真實日記。
+測試環境使用單一 Render Web Service，透過同一 HTTPS 網址提供 Nuxt 前端與 ASP.NET Core API，資料庫使用 Supabase PostgreSQL。Google OAuth、環境變數、Secret、藍新金流測試設定與部署後檢查見[測試環境部署說明](DEPLOYMENT.md)。測試站僅供功能驗證，不應存放無法接受外洩的真實日記。
 
 目前程式碼與部署設定存在，不等於目標環境已完成驗證。遠端 migrations、Google OAuth、日記 CRUD 及 Sandbox 付款需依部署文件在目標環境逐項確認。
 
@@ -137,13 +137,13 @@ npm run build
 
 - 一頁式產品首頁、兩段初次使用心理教育動畫、內在批評者命名與名稱修改。
 - Google 登入、六題日記、草稿與完成紀錄 CRUD、回顧、五步進展追蹤及總覽。
-- 力量紀錄 CRUD、特質搜尋與篩選、紀錄數回顧、免費額度與 LINE Pay Sandbox 解鎖原型。
+- 力量紀錄 CRUD、特質搜尋與篩選、紀錄數回顧、免費額度與藍新 MPG 解鎖原型。
 - 自助刪除帳號與關聯紀錄、隱私權政策、日記流程中的安全協助入口。
 - API 登入者資料篩選、Cookie 寫入操作 CSRF 驗證、rate limit、request size、分頁及帳號額度限制。
 
 ### 尚待完成或環境驗證
 
-- 確認力量紀錄及購買 migrations 已套用至目標資料庫，並完成 LINE Pay Sandbox 端到端測試。
+- 確認力量紀錄及購買 migrations 已套用至目標資料庫，並完成藍新測試區端到端付款測試。
 - 確認測試環境 Google OAuth、日記 CRUD 與資料隔離。
 - 完成日記流程 RWD、鍵盤操作與螢幕閱讀器檢查，並加入前端自動化測試。
 - 完成正式環境的隱私、安全與部署檢查；正式收費價格、退款條款與上線條件尚未確認。

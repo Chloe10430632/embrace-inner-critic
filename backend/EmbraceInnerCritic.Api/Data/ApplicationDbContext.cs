@@ -35,6 +35,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
         builder.Entity<PaymentOrder>(entity =>
         {
+            entity.Property(order => order.PaymentProvider).HasMaxLength(32);
             entity.HasIndex(order => order.OrderId).IsUnique();
             entity.HasIndex(order => order.TransactionId).IsUnique();
             entity.HasOne(order => order.User).WithMany().HasForeignKey(order => order.UserId)

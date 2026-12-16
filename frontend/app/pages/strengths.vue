@@ -7,6 +7,7 @@ const ready = ref(false)
 const purchaseReady = ref(false)
 const purchased = ref(false)
 const canSimulate = ref(false)
+const canPurchase = ref(false)
 const entryCount = ref(0)
 const purchaseBusy = ref(false)
 const purchaseMessage = ref('')
@@ -73,18 +74,44 @@ async function load() {
   finally { loading.value = false }
 }
 async function loadPurchase() {
-  const status = await $api<{ purchased: boolean; canSimulate: boolean; entryCount: number }>('/api/strength-purchase')
+  const status = await $api<{ purchased: boolean; canSimulate: boolean; canPurchase: boolean; entryCount: number }>('/api/strength-purchase')
   purchased.value = status.purchased
   canSimulate.value = status.canSimulate
+  canPurchase.value = status.canPurchase
   entryCount.value = status.entryCount
   purchaseReady.value = true
 }
+const paymentNotice = computed(() => {
+  if (!import.meta.client) return ''
+  const payment = new URLSearchParams(window.location.search).get('payment')
+  if (payment === 'pending') return '付款結果正在確認中，稍後重新整理即可查看解鎖狀態。'
+  if (payment === 'cancelled') return '已返回付款頁面，尚未解鎖。你可以稍後再試。'
+  return ''
+})
+const paymentNoticeDismissed = ref(false)
+watch(paymentNotice, async (notice) => {
+  if (notice) {
+    paymentNoticeDismissed.value = false
+    await loadPurchase()
+  }
+})
 async function startPurchase() {
   purchaseBusy.value = true
   purchaseMessage.value = ''
   try {
-    const result = await $api<{ paymentUrl: string }>('/api/strength-purchase/request', { method: 'POST' })
-    window.location.assign(result.paymentUrl)
+    const result = await $api<{ paymentUrl: string; fields: Record<string, string> }>('/api/strength-purchase/request', { method: 'POST' })
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = result.paymentUrl
+    for (const [name, value] of Object.entries(result.fields)) {
+      const input = document.createElement('input')
+      input.type = 'hidden'
+      input.name = name
+      input.value = value
+      form.appendChild(input)
+    }
+    document.body.appendChild(form)
+    form.submit()
   } catch (error) {
     purchaseMessage.value = errorText(error, '目前無法建立付款，請稍後再試。')
     purchaseBusy.value = false
@@ -197,6 +224,7 @@ watch(signedIn, (value) => { if (!value) {
   <section v-else-if="!purchaseReady" key="purchase-loading" class="scene compact-scene" role="status"><span class="journal-spinner" aria-hidden="true" /><p class="page-loading-caption">載入力量紀錄</p></section>
 
   <section v-else key="strengths-home" class="scene strengths-scene">
+    <p v-if="paymentNotice && !paymentNoticeDismissed" role="status">{{ paymentNotice }} <button type="button" @click="paymentNoticeDismissed = true">關閉</button></p>
     <header class="strengths-heading"><div><p class="eyebrow">看見我的力量</p><h2>這些成功經驗，也是我的一部分。</h2><p class="lead">練習每天早上寫下三件你做得好的事情，也許你擅長寫作，或是你總是守時、幽默風趣等。累積起來能拿來反駁內在批評者的材料會越來越多。</p></div></header>
     <p v-if="purchaseMessage && !purchasePrompt" role="alert" class="strengths-message">{{ purchaseMessage }}</p>
     <p class="strengths-limit" aria-live="polite">{{ purchased ? `已解鎖・${entryCount} 件紀錄` : `免費版 ${entryCount} / 10 件` }}</p>
@@ -291,7 +319,7 @@ watch(signedIn, (value) => { if (!value) {
         <p v-if="purchaseMessage" role="alert">{{ purchaseMessage }}</p>
         <div class="journal-modal-actions">
           <button type="button" class="secondary" :disabled="purchaseBusy" @click="purchasePrompt = false">稍後再說</button>
-          <button type="button" class="modal-delete-button" :disabled="purchaseBusy" @click="startPurchase">{{ purchaseBusy ? '前往付款中…' : 'LINE Pay 解鎖 NT$50' }}</button>
+          <button v-if="canPurchase" type="button" class="modal-delete-button" :disabled="purchaseBusy" @click="startPurchase">{{ purchaseBusy ? '前往付款中…' : '藍新金流解鎖 NT$50' }}</button>
         </div>
       </section>
     </div>

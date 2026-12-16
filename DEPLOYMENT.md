@@ -11,8 +11,10 @@
    - `ConnectionStrings__DefaultConnection`
    - `Authentication__Google__ClientId`
    - `Authentication__Google__ClientSecret`
-   - `Authentication__LinePay__ChannelId`（Sandbox 通道 ID）
-   - `Authentication__LinePay__ChannelSecret`（Sandbox 通道密鑰）
+   - `NewebPay__MerchantId`（測試商店代號）
+   - `NewebPay__HashKey`（測試 HashKey）
+   - `NewebPay__HashIv`（測試 HashIV）
+   - `NewebPay__CallbackBaseUrl`（選填；設定為 API 可從外網存取的 HTTPS 網址。單一 Render 服務可留空）
 5. 等待部署完成，確認 `/health` 回傳 `{ "status": "ok" }`。
 
 不要將 Secret 寫入 `render.yaml`、`.env` 或 Git repository。
@@ -33,7 +35,7 @@ https://embrace-inner-critic-staging.onrender.com/signin-google
 
 OAuth consent screen 維持 Testing，並只加入需要測試的 Google 帳號。不要把測試站當作公開服務。
 
-手機測試網址：[https://embrace-inner-critic-staging.onrender.com/strengths](https://embrace-inner-critic-staging.onrender.com/strengths)。Render 服務使用 `Staging` 環境；只有 `LinePay__EnableSimulation=true` 時，登入後才會顯示開發測試的購買狀態切換。正式環境不會啟用這個切換。
+手機測試網址：[https://embrace-inner-critic-staging.onrender.com/strengths](https://embrace-inner-critic-staging.onrender.com/strengths)。Render 服務使用 `Staging` 環境；`NewebPay__UseTestEnvironment=true` 會使用藍新 MPG 測試區，只有 `NewebPay__EnableSimulation=true` 時，登入後才會顯示開發測試的購買狀態切換。藍新測試憑證未設定時，實際付款按鈕會隱藏。正式收款須取得正式商店憑證，並將 `NewebPay__UseTestEnvironment` 設為 `false`。
 
 ## 部署後檢查
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -16,15 +17,17 @@ namespace EmbraceInnerCritic.Api.Controllers;
 public sealed class StrengthPurchaseController(
     ApplicationDbContext database,
     IConfiguration configuration,
-    IWebHostEnvironment environment,
-    IHttpClientFactory httpClientFactory) : ControllerBase
+    IWebHostEnvironment environment) : ControllerBase
 {
     private const int Price = 50;
+    private const string Version = "2.3";
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException();
-    private string SandboxUrl => "https://sandbox-api-pay.line.me";
     private string FrontendBaseUrl => (configuration["Frontend:BaseUrl"] ?? "http://localhost:3000").TrimEnd('/');
-    private bool SimulationEnabled => configuration.GetValue<bool>("LinePay:EnableSimulation")
+    private bool SimulationEnabled => configuration.GetValue<bool>("NewebPay:EnableSimulation")
         && (environment.IsDevelopment() || environment.IsStaging());
+    private bool CredentialsReady => !string.IsNullOrWhiteSpace(configuration["NewebPay:MerchantId"])
+        && !string.IsNullOrWhiteSpace(configuration["NewebPay:HashKey"])
+        && !string.IsNullOrWhiteSpace(configuration["NewebPay:HashIv"]);
 
     [HttpGet]
     public async Task<IActionResult> Status()
@@ -34,59 +37,83 @@ public sealed class StrengthPurchaseController(
         if (user is null) return Unauthorized();
         return Ok(new { purchased = user.StrengthsPurchasedAt != null, user.StrengthsPurchasedAt,
             entryCount = user.StrengthEntryCount, freeLimit = 10,
-            canSimulate = SimulationEnabled });
+            canSimulate = SimulationEnabled, canPurchase = CredentialsReady });
     }
 
     [HttpPost("request")]
     public async Task<IActionResult> RequestPayment()
     {
-        if (!CredentialsReady()) return StatusCode(503, new { error = "LINE Pay Sandbox 尚未設定金鑰。" });
+        if (!CredentialsReady) return StatusCode(503, new { error = "藍新金流尚未設定商店憑證。" });
         var user = await database.Users.SingleOrDefaultAsync(item => item.Id == UserId);
         if (user is null) return Unauthorized();
         if (user.StrengthsPurchasedAt is not null) return Conflict(new { error = "此帳號已解鎖。" });
 
         var orderId = $"ST_{Guid.NewGuid():N}";
         database.PaymentOrders.Add(new PaymentOrder { Id = Guid.NewGuid(), UserId = UserId, OrderId = orderId,
-            Amount = Price, CreatedAt = DateTimeOffset.UtcNow });
+            Amount = Price, CreatedAt = DateTimeOffset.UtcNow, PaymentProvider = "NewebPay" });
         await database.SaveChangesAsync();
 
-        var apiBaseUrl = $"{Request.Scheme}://{Request.Host}";
-        var body = new
+        var apiBaseUrl = (configuration["NewebPay:CallbackBaseUrl"] ?? $"{Request.Scheme}://{Request.Host}").TrimEnd('/');
+        var fields = new Dictionary<string, string>
         {
-            amount = Price, currency = "TWD", orderId,
-            packages = new[] { new { id = "strengths", amount = Price, name = "看見我的力量永久解鎖", products = new[] { new { name = "看見我的力量", quantity = 1, price = Price } } } },
-            redirectUrls = new { confirmUrl = $"{apiBaseUrl}/api/strength-purchase/confirm?orderId={Uri.EscapeDataString(orderId)}", cancelUrl = $"{FrontendBaseUrl}/strengths?payment=cancelled" },
-            options = new { payment = new { capture = true } }
+            ["MerchantID"] = configuration["NewebPay:MerchantId"]!,
+            ["RespondType"] = "JSON",
+            ["TimeStamp"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+            ["Version"] = Version,
+            ["LangType"] = "zh-tw",
+            ["MerchantOrderNo"] = orderId,
+            ["Amt"] = Price.ToString(CultureInfo.InvariantCulture),
+            ["ItemDesc"] = "看見我的力量永久解鎖",
+            ["Email"] = user.Email ?? "",
+            ["NotifyURL"] = $"{apiBaseUrl}/api/strength-purchase/notify",
+            ["ReturnURL"] = $"{apiBaseUrl}/api/strength-purchase/return",
+            ["ClientBackURL"] = $"{FrontendBaseUrl}/strengths?payment=cancelled"
         };
-        var response = await SendLinePay("POST", "/v4/payments/request", body);
-        if (response is null) return StatusCode(502, new { error = "LINE Pay Sandbox 暫時無法連線。" });
-        using var json = JsonDocument.Parse(response);
-        if (json.RootElement.GetProperty("returnCode").GetString() != "0000") return StatusCode(502, new { error = "LINE Pay 未能建立付款，請稍後重試。" });
-        var info = json.RootElement.GetProperty("info");
-        var transactionId = info.GetProperty("transactionId").ToString();
-        var paymentUrl = info.GetProperty("paymentUrl").GetProperty("web").GetString();
-        var order = await database.PaymentOrders.SingleAsync(item => item.OrderId == orderId);
-        order.TransactionId = transactionId;
-        await database.SaveChangesAsync();
-        return Ok(new { paymentUrl });
+        var tradeInfo = Encrypt(JsonSerializer.Serialize(fields));
+        var hashKey = configuration["NewebPay:HashKey"]!;
+        var hashIv = configuration["NewebPay:HashIv"]!;
+        var tradeSha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"HashKey={hashKey}&{tradeInfo}&HashIV={hashIv}")));
+
+        return Ok(new { paymentUrl = configuration.GetValue<bool>("NewebPay:UseTestEnvironment")
+                ? "https://ccore.newebpay.com/MPG/mpg_gateway"
+                : "https://core.newebpay.com/MPG/mpg_gateway",
+            fields = new { MerchantID = configuration["NewebPay:MerchantId"], TradeInfo = tradeInfo,
+                TradeSha = tradeSha, Version, EncryptType = 0 } });
     }
 
-    [HttpGet("confirm")]
+    [HttpPost("notify")]
     [AllowAnonymous]
-    public async Task<IActionResult> Confirm([FromQuery] string transactionId, [FromQuery] string orderId)
+    [IgnoreAntiforgeryToken]
+    [Consumes("application/x-www-form-urlencoded")]
+    public async Task<IActionResult> Notify([FromForm] string MerchantID, [FromForm] string TradeInfo,
+        [FromForm] string TradeSha)
     {
-        var order = await database.PaymentOrders.SingleOrDefaultAsync(item => item.OrderId == orderId && item.TransactionId == transactionId);
-        if (order is null || order.Status == "Cancelled") return BadRequest("找不到有效的付款訂單。");
-        if (order.CreatedAt < DateTimeOffset.UtcNow.AddMinutes(-30)) return BadRequest("付款連結已逾時，請返回網站重新開始。");
-        if (order.Status != "Paid")
+        if (!CredentialsReady || !string.Equals(MerchantID, configuration["NewebPay:MerchantId"], StringComparison.Ordinal)
+            || !IsValidTradeSha(TradeInfo, TradeSha)) return BadRequest();
+
+        JsonDocument result;
+        try { result = JsonDocument.Parse(Decrypt(TradeInfo)); }
+        catch (Exception exception) when (exception is CryptographicException or FormatException or JsonException)
+        { return BadRequest(); }
+
+        using (result)
         {
-            if (!CredentialsReady()) return StatusCode(503, "LINE Pay Sandbox 尚未設定。");
-            var response = await SendLinePay("POST", $"/v4/payments/{Uri.EscapeDataString(transactionId)}/confirm", new { amount = order.Amount, currency = "TWD" });
-            if (response is null) return StatusCode(502, "LINE Pay 確認付款失敗，請返回網站重試。");
-            using var json = JsonDocument.Parse(response);
-            if (json.RootElement.GetProperty("returnCode").GetString() != "0000") return BadRequest("LINE Pay 尚未確認付款。");
-            if (!json.RootElement.GetProperty("info").GetProperty("orderId").GetString()?.Equals(orderId, StringComparison.Ordinal) ?? true)
-                return BadRequest("LINE Pay 訂單資訊不符。");
+            var root = result.RootElement;
+            if (!root.TryGetProperty("Status", out var status) || status.GetString() != "SUCCESS"
+                || !root.TryGetProperty("MerchantOrderNo", out var orderIdElement)
+                || !root.TryGetProperty("Amt", out var amountElement)) return Ok("0|OK");
+
+            var orderId = orderIdElement.GetString();
+            var amount = amountElement.ValueKind switch
+            {
+                JsonValueKind.Number when amountElement.TryGetInt32(out var parsedAmount) => parsedAmount,
+                JsonValueKind.String when int.TryParse(amountElement.GetString(), out var parsedAmount) => parsedAmount,
+                _ => -1
+            };
+            var order = await database.PaymentOrders.SingleOrDefaultAsync(item => item.OrderId == orderId
+                && item.PaymentProvider == "NewebPay");
+            if (order is null || order.Amount != amount) return BadRequest();
 
             await using var transaction = await database.Database.BeginTransactionAsync();
             var current = await database.PaymentOrders.SingleAsync(item => item.Id == order.Id);
@@ -100,8 +127,15 @@ public sealed class StrengthPurchaseController(
             }
             await transaction.CommitAsync();
         }
-        return Redirect($"{FrontendBaseUrl}/strengths?payment=success");
+
+        return Ok("0|OK");
     }
+
+    [HttpPost("return")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [Consumes("application/x-www-form-urlencoded")]
+    public IActionResult Return() => Redirect($"{FrontendBaseUrl}/strengths?payment=pending");
 
     [HttpPost("simulation")]
     public async Task<IActionResult> SimulatePurchase()
@@ -114,25 +148,45 @@ public sealed class StrengthPurchaseController(
         return Ok(new { purchased = user.StrengthsPurchasedAt is not null });
     }
 
-    private string? ChannelId => configuration["Authentication:LinePay:ChannelId"] ?? configuration["LinePay:ChannelId"];
-    private string? ChannelSecret => configuration["Authentication:LinePay:ChannelSecret"] ?? configuration["LinePay:ChannelSecret"];
-    private bool CredentialsReady() =>
-        !string.IsNullOrWhiteSpace(ChannelId) && !string.IsNullOrWhiteSpace(ChannelSecret);
-
-    private async Task<string?> SendLinePay(string method, string path, object body)
+    private bool IsValidTradeSha(string tradeInfo, string tradeSha)
     {
-        var json = JsonSerializer.Serialize(body);
-        var nonce = Guid.NewGuid().ToString("N");
-        var signatureInput = ChannelSecret + path + json + nonce;
-        var signature = Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(ChannelSecret!), Encoding.UTF8.GetBytes(signatureInput)));
-        using var request = new HttpRequestMessage(new HttpMethod(method), SandboxUrl + path)
+        var hashKey = configuration["NewebPay:HashKey"]!;
+        var hashIv = configuration["NewebPay:HashIv"]!;
+        var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"HashKey={hashKey}&{tradeInfo}&HashIV={hashIv}")));
+        try
         {
-            Content = new StringContent(json, Encoding.UTF8, "application/json")
-        };
-        request.Headers.Add("X-LINE-ChannelId", ChannelId);
-        request.Headers.Add("X-LINE-Authorization-Nonce", nonce);
-        request.Headers.Add("X-LINE-Authorization", signature);
-        using var response = await httpClientFactory.CreateClient("LinePay").SendAsync(request, HttpContext.RequestAborted);
-        return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync(HttpContext.RequestAborted) : null;
+            var supplied = Convert.FromHexString(tradeSha);
+            return CryptographicOperations.FixedTimeEquals(Convert.FromHexString(expected), supplied);
+        }
+        catch (FormatException) { return false; }
+    }
+
+    private string Encrypt(string plaintext)
+    {
+        var key = Encoding.UTF8.GetBytes(configuration["NewebPay:HashKey"]!);
+        var iv = Encoding.UTF8.GetBytes(configuration["NewebPay:HashIv"]!);
+        using var aes = Aes.Create();
+        aes.Key = key;
+        aes.IV = iv;
+        aes.Mode = CipherMode.CBC;
+        aes.Padding = PaddingMode.PKCS7;
+        using var encryptor = aes.CreateEncryptor();
+        var bytes = Encoding.UTF8.GetBytes(plaintext);
+        return Convert.ToHexString(encryptor.TransformFinalBlock(bytes, 0, bytes.Length)).ToLowerInvariant();
+    }
+
+    private string Decrypt(string ciphertext)
+    {
+        var key = Encoding.UTF8.GetBytes(configuration["NewebPay:HashKey"]!);
+        var iv = Encoding.UTF8.GetBytes(configuration["NewebPay:HashIv"]!);
+        using var aes = Aes.Create();
+        aes.Key = key;
+        aes.IV = iv;
+        aes.Mode = CipherMode.CBC;
+        aes.Padding = PaddingMode.PKCS7;
+        using var decryptor = aes.CreateDecryptor();
+        var bytes = Convert.FromHexString(ciphertext);
+        return Encoding.UTF8.GetString(decryptor.TransformFinalBlock(bytes, 0, bytes.Length));
     }
 }

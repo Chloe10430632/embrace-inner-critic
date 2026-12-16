@@ -8,14 +8,15 @@
     dotnet user-secrets set "ConnectionStrings:DefaultConnection" "你的 Supabase PostgreSQL 連線字串"
     dotnet user-secrets set "Authentication:Google:ClientId" "你的 Google OAuth Client ID"
     dotnet user-secrets set "Authentication:Google:ClientSecret" "你的 Google OAuth Client Secret"
-    dotnet user-secrets set "Authentication:LinePay:ChannelId" "LINE Pay Sandbox Channel ID"
-    dotnet user-secrets set "Authentication:LinePay:ChannelSecret" "LINE Pay Sandbox Channel Secret"
+    dotnet user-secrets set "NewebPay:MerchantId" "藍新測試商店代號"
+    dotnet user-secrets set "NewebPay:HashKey" "藍新測試 HashKey"
+    dotnet user-secrets set "NewebPay:HashIv" "藍新測試 HashIV"
 
 在 Google Cloud Console 的 OAuth 用戶端中，加入授權回呼 URI：
 
     https://localhost:7228/signin-google
 
-LINE Pay 本機練習使用 Online API v4 Sandbox（後端固定呼叫 Sandbox host，金額固定 NT$50）。開發環境可在「看見我的力量」頁面切換模擬購買狀態；此端點只在 Development 且 `LinePay:EnableSimulation` 為 true 時存在。程式可從 `Authentication:LinePay`（建議）或舊的 `LinePay` 路徑讀取憑證。先套用 `AddStrengthPurchase` migration，再設定 Sandbox 憑證即可實際測試付款。不要將 Sandbox 憑證或正式憑證寫入設定檔或提交至 Git。
+藍新本機測試使用 MPG 測試區（金額固定 NT$50）。設定 `NewebPay:MerchantId`、`NewebPay:HashKey`、`NewebPay:HashIv` 與 `NewebPay:UseTestEnvironment=true` 後，登入並從「看見我的力量」頁面測試付款；若尚未取得藍新測試憑證，可使用 Development 模擬購買。藍新須能從外網存取 `NotifyURL`；本機測試可用公開 HTTPS tunnel 並以 `NewebPay:CallbackBaseUrl` 指向該網址。Notify 背景通知驗證成功後才會解鎖。不要將測試或正式憑證寫入設定檔或提交至 Git。
 
 設定完成後，在同一個資料夾建立 migration 與資料表，最後啟動 API：
 

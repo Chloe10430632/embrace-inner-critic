@@ -16,11 +16,15 @@ services:
         sync: false
       - key: Authentication__Google__ClientSecret
         sync: false
-      - key: Authentication__LinePay__ChannelId
+      - key: NewebPay__MerchantId
         sync: false
-      - key: Authentication__LinePay__ChannelSecret
+      - key: NewebPay__HashKey
         sync: false
-      - key: LinePay__EnableSimulation
+      - key: NewebPay__HashIv
+        sync: false
+      - key: NewebPay__UseTestEnvironment
+        value: "true"
+      - key: NewebPay__EnableSimulation
         value: "true"
       - key: Frontend__BaseUrl
         value: https://embrace-inner-critic-staging.onrender.com

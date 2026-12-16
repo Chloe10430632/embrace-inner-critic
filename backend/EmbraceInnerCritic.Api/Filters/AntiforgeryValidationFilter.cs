@@ -13,7 +13,7 @@ public sealed class AntiforgeryValidationFilter(IAntiforgery antiforgery)
         var endpoint = context.ActionDescriptor.RouteValues;
         if (endpoint.TryGetValue("controller", out var controller)
             && endpoint.TryGetValue("action", out var action)
-            && controller == "StrengthPurchase" && action == "Confirm")
+            && controller == "StrengthPurchase" && action is "Notify" or "Return")
             return;
         if (HttpMethods.IsGet(method)
             || HttpMethods.IsHead(method)
