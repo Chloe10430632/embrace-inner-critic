@@ -78,8 +78,14 @@ public sealed class StrengthPurchaseController(
         return Ok(new { paymentUrl = configuration.GetValue<bool>("NewebPay:UseTestEnvironment")
                 ? "https://ccore.newebpay.com/MPG/mpg_gateway"
                 : "https://core.newebpay.com/MPG/mpg_gateway",
-            fields = new { MerchantID = configuration["NewebPay:MerchantId"], TradeInfo = tradeInfo,
-                TradeSha = tradeSha, Version, EncryptType = 0 } });
+            fields = new Dictionary<string, string>
+            {
+                ["MerchantID"] = configuration["NewebPay:MerchantId"]!,
+                ["TradeInfo"] = tradeInfo,
+                ["TradeSha"] = tradeSha,
+                ["Version"] = Version,
+                ["EncryptType"] = "0"
+            } });
     }
 
     [HttpPost("notify")]
