@@ -84,6 +84,8 @@ async function loadPurchase() {
 const paymentNotice = computed(() => {
   if (!import.meta.client) return ''
   const payment = new URLSearchParams(window.location.search).get('payment')
+  if (payment === 'success') return '付款成功，已永久解鎖「看見我的力量」。'
+  if (payment === 'failed') return '付款未完成或失敗，尚未解鎖。你可以稍後再試。'
   if (payment === 'pending') return '付款結果正在確認中，稍後重新整理即可查看解鎖狀態。'
   if (payment === 'cancelled') return '已返回付款頁面，尚未解鎖。你可以稍後再試。'
   return ''

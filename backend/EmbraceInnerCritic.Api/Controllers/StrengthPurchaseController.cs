@@ -100,23 +100,63 @@ public sealed class StrengthPurchaseController(
         [FromForm] string TradeSha)
     {
         logger.LogInformation("Payment notification received.");
-        if (!CredentialsReady || !string.Equals(MerchantID, configuration["NewebPay:MerchantId"], StringComparison.Ordinal)
-            || !IsValidTradeSha(TradeInfo, TradeSha)) return BadRequest();
+        var outcome = await ProcessNewebPayCallbackAsync(MerchantID, TradeInfo, TradeSha);
+        return outcome is CallbackOutcome.Invalid ? BadRequest() : Ok("0|OK");
+    }
+
+    [HttpPost("return")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [Consumes("application/x-www-form-urlencoded")]
+    public async Task<IActionResult> Return([FromForm] string? MerchantID, [FromForm] string? TradeInfo,
+        [FromForm] string? TradeSha)
+    {
+        var outcome = await ProcessNewebPayCallbackAsync(MerchantID, TradeInfo, TradeSha);
+        var paymentQuery = outcome switch
+        {
+            CallbackOutcome.Paid => "success",
+            CallbackOutcome.Failed => "failed",
+            _ => "pending"
+        };
+        logger.LogInformation("Payment browser return redirected to /strengths with payment={PaymentQuery}.", paymentQuery);
+        return Redirect($"{FrontendBaseUrl}/strengths?payment={paymentQuery}");
+    }
+
+    private enum CallbackOutcome { Invalid, Failed, Paid }
+
+    private async Task<CallbackOutcome> ProcessNewebPayCallbackAsync(string? merchantId, string? tradeInfo, string? tradeSha)
+    {
+        if (!CredentialsReady
+            || string.IsNullOrWhiteSpace(merchantId)
+            || string.IsNullOrWhiteSpace(tradeInfo)
+            || string.IsNullOrWhiteSpace(tradeSha)
+            || !string.Equals(merchantId, configuration["NewebPay:MerchantId"], StringComparison.Ordinal)
+            || !IsValidTradeSha(tradeInfo, tradeSha))
+            return CallbackOutcome.Invalid;
 
         JsonDocument result;
-        try { result = JsonDocument.Parse(Decrypt(TradeInfo)); }
+        try { result = JsonDocument.Parse(Decrypt(tradeInfo)); }
         catch (Exception exception) when (exception is CryptographicException or FormatException or JsonException)
-        { return BadRequest(); }
+        { return CallbackOutcome.Invalid; }
 
         using (result)
         {
             var root = result.RootElement;
-            if (!root.TryGetProperty("Status", out var status) || status.GetString() != "SUCCESS"
-                || !root.TryGetProperty("MerchantOrderNo", out var orderIdElement)
-                || !root.TryGetProperty("Amt", out var amountElement))
+            if (!root.TryGetProperty("Status", out var status) || status.GetString() != "SUCCESS")
             {
-                logger.LogWarning("Payment notification did not contain the expected payment fields.");
-                return Ok("0|OK");
+                logger.LogWarning("Payment callback returned non-SUCCESS status.");
+                return CallbackOutcome.Failed;
+            }
+
+            // NewebPay MPG RespondType=JSON places transaction details inside "Result".
+            if (!root.TryGetProperty("Result", out var payload) || payload.ValueKind != JsonValueKind.Object)
+                payload = root;
+
+            if (!payload.TryGetProperty("MerchantOrderNo", out var orderIdElement)
+                || !payload.TryGetProperty("Amt", out var amountElement))
+            {
+                logger.LogWarning("Payment callback did not contain the expected payment fields.");
+                return CallbackOutcome.Invalid;
             }
 
             var orderId = orderIdElement.GetString();
@@ -126,9 +166,13 @@ public sealed class StrengthPurchaseController(
                 JsonValueKind.String when int.TryParse(amountElement.GetString(), out var parsedAmount) => parsedAmount,
                 _ => -1
             };
+            var tradeNo = payload.TryGetProperty("TradeNo", out var tradeNoElement)
+                ? tradeNoElement.GetString()
+                : null;
+
             var order = await database.PaymentOrders.SingleOrDefaultAsync(item => item.OrderId == orderId
                 && item.PaymentProvider == "NewebPay");
-            if (order is null || order.Amount != amount) return BadRequest();
+            if (order is null || order.Amount != amount) return CallbackOutcome.Invalid;
 
             await using var transaction = await database.Database.BeginTransactionAsync();
             var current = await database.PaymentOrders.SingleAsync(item => item.Id == order.Id);
@@ -136,25 +180,16 @@ public sealed class StrengthPurchaseController(
             {
                 current.Status = "Paid";
                 current.PaidAt = DateTimeOffset.UtcNow;
+                if (!string.IsNullOrWhiteSpace(tradeNo))
+                    current.TransactionId = tradeNo;
                 var buyer = await database.Users.SingleAsync(item => item.Id == current.UserId);
                 buyer.StrengthsPurchasedAt ??= current.PaidAt;
                 await database.SaveChangesAsync();
             }
             await transaction.CommitAsync();
-            logger.LogInformation("Payment notification processing completed for {OrderId}.", orderId);
+            logger.LogInformation("Payment callback processing completed for {OrderId}.", orderId);
+            return CallbackOutcome.Paid;
         }
-
-        return Ok("0|OK");
-    }
-
-    [HttpPost("return")]
-    [AllowAnonymous]
-    [IgnoreAntiforgeryToken]
-    [Consumes("application/x-www-form-urlencoded")]
-    public IActionResult Return()
-    {
-        logger.LogInformation("Payment browser return selected /strengths with pending notice.");
-        return Redirect($"{FrontendBaseUrl}/strengths?payment=pending");
     }
 
     [HttpPost("simulation")]
