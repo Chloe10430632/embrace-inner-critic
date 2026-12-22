@@ -205,6 +205,7 @@ public sealed class AuthController(
         var destination = returnUrl is "/journals" or "/journals?new=1" or "/progress" or "/strengths"
             ? returnUrl : "/journals";
         var separator = destination.Contains('?') ? "&" : "?";
+        logger.LogInformation("Google login navigation selected {Destination}.", destination);
         return Redirect(frontendBaseUrl.TrimEnd('/') + destination + separator + "login=success");
     }
 

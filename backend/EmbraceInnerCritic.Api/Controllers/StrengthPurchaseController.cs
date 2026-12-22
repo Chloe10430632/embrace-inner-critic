@@ -18,7 +18,8 @@ namespace EmbraceInnerCritic.Api.Controllers;
 public sealed class StrengthPurchaseController(
     ApplicationDbContext database,
     IConfiguration configuration,
-    IWebHostEnvironment environment) : ControllerBase
+    IWebHostEnvironment environment,
+    ILogger<StrengthPurchaseController> logger) : ControllerBase
 {
     private const int Price = 50;
     private const string Version = "2.3";
@@ -144,7 +145,11 @@ public sealed class StrengthPurchaseController(
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
     [Consumes("application/x-www-form-urlencoded")]
-    public IActionResult Return() => Redirect($"{FrontendBaseUrl}/strengths?payment=pending");
+    public IActionResult Return()
+    {
+        logger.LogInformation("Payment browser return selected /strengths with pending notice.");
+        return Redirect($"{FrontendBaseUrl}/strengths?payment=pending");
+    }
 
     [HttpPost("simulation")]
     public async Task<IActionResult> SimulatePurchase()
