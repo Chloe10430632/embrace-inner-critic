@@ -113,6 +113,21 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.Use(async (context, next) =>
+{
+    if ((HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+        && !context.Request.Path.StartsWithSegments("/api")
+        && context.Request.Path.Value is { Length: > 0 } path
+        && !path.EndsWith('/')
+        && !Path.HasExtension(path))
+    {
+        var indexFile = app.Environment.WebRootFileProvider.GetFileInfo(path + "/index.html");
+        if (indexFile.Exists)
+            context.Request.Path = path + "/";
+    }
+
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRouting();
