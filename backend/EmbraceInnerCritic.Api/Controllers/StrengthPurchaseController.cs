@@ -99,6 +99,7 @@ public sealed class StrengthPurchaseController(
     public async Task<IActionResult> Notify([FromForm] string MerchantID, [FromForm] string TradeInfo,
         [FromForm] string TradeSha)
     {
+        logger.LogInformation("Payment notification received.");
         if (!CredentialsReady || !string.Equals(MerchantID, configuration["NewebPay:MerchantId"], StringComparison.Ordinal)
             || !IsValidTradeSha(TradeInfo, TradeSha)) return BadRequest();
 
@@ -112,7 +113,11 @@ public sealed class StrengthPurchaseController(
             var root = result.RootElement;
             if (!root.TryGetProperty("Status", out var status) || status.GetString() != "SUCCESS"
                 || !root.TryGetProperty("MerchantOrderNo", out var orderIdElement)
-                || !root.TryGetProperty("Amt", out var amountElement)) return Ok("0|OK");
+                || !root.TryGetProperty("Amt", out var amountElement))
+            {
+                logger.LogWarning("Payment notification did not contain the expected payment fields.");
+                return Ok("0|OK");
+            }
 
             var orderId = orderIdElement.GetString();
             var amount = amountElement.ValueKind switch
@@ -136,6 +141,7 @@ public sealed class StrengthPurchaseController(
                 await database.SaveChangesAsync();
             }
             await transaction.CommitAsync();
+            logger.LogInformation("Payment notification processing completed for {OrderId}.", orderId);
         }
 
         return Ok("0|OK");

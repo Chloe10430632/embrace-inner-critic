@@ -115,6 +115,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseRateLimiter();
