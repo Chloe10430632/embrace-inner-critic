@@ -126,18 +126,45 @@ public sealed class StrengthPurchaseController(
 
     private async Task<CallbackOutcome> ProcessNewebPayCallbackAsync(string? merchantId, string? tradeInfo, string? tradeSha)
     {
-        if (!CredentialsReady
-            || string.IsNullOrWhiteSpace(merchantId)
-            || string.IsNullOrWhiteSpace(tradeInfo)
-            || string.IsNullOrWhiteSpace(tradeSha)
-            || !string.Equals(merchantId, configuration["NewebPay:MerchantId"], StringComparison.Ordinal)
-            || !IsValidTradeSha(tradeInfo, tradeSha))
+        if (!CredentialsReady)
+        {
+            logger.LogWarning("Payment callback rejected: NewebPay credentials are not configured.");
             return CallbackOutcome.Invalid;
+        }
+
+        if (string.IsNullOrWhiteSpace(merchantId)
+            || string.IsNullOrWhiteSpace(tradeInfo)
+            || string.IsNullOrWhiteSpace(tradeSha))
+        {
+            var formKeys = Request.HasFormContentType ? string.Join(", ", Request.Form.Keys) : "(no form)";
+            logger.LogWarning(
+                "Payment callback rejected: missing form fields (hasMerchantId={HasMerchantId}, hasTradeInfo={HasTradeInfo}, hasTradeSha={HasTradeSha}, formKeys=[{FormKeys}]).",
+                !string.IsNullOrWhiteSpace(merchantId),
+                !string.IsNullOrWhiteSpace(tradeInfo),
+                !string.IsNullOrWhiteSpace(tradeSha),
+                formKeys);
+            return CallbackOutcome.Invalid;
+        }
+
+        if (!string.Equals(merchantId, configuration["NewebPay:MerchantId"], StringComparison.Ordinal))
+        {
+            logger.LogWarning("Payment callback rejected: MerchantID mismatch.");
+            return CallbackOutcome.Invalid;
+        }
+
+        if (!IsValidTradeSha(tradeInfo, tradeSha))
+        {
+            logger.LogWarning("Payment callback rejected: TradeSha validation failed.");
+            return CallbackOutcome.Invalid;
+        }
 
         JsonDocument result;
         try { result = JsonDocument.Parse(Decrypt(tradeInfo)); }
         catch (Exception exception) when (exception is CryptographicException or FormatException or JsonException)
-        { return CallbackOutcome.Invalid; }
+        {
+            logger.LogWarning("Payment callback rejected: decrypt/parse failed ({ExceptionType}).", exception.GetType().Name);
+            return CallbackOutcome.Invalid;
+        }
 
         using (result)
         {
@@ -172,7 +199,17 @@ public sealed class StrengthPurchaseController(
 
             var order = await database.PaymentOrders.SingleOrDefaultAsync(item => item.OrderId == orderId
                 && item.PaymentProvider == "NewebPay");
-            if (order is null || order.Amount != amount) return CallbackOutcome.Invalid;
+            if (order is null)
+            {
+                logger.LogWarning("Payment callback rejected: order {OrderId} not found.", orderId);
+                return CallbackOutcome.Invalid;
+            }
+
+            if (order.Amount != amount)
+            {
+                logger.LogWarning("Payment callback rejected: amount mismatch for {OrderId} (expected={Expected}, actual={Actual}).", orderId, order.Amount, amount);
+                return CallbackOutcome.Invalid;
+            }
 
             await using var transaction = await database.Database.BeginTransactionAsync();
             var current = await database.PaymentOrders.SingleAsync(item => item.Id == order.Id);
