@@ -162,7 +162,7 @@ public sealed class StrengthPurchaseController(
         try { result = JsonDocument.Parse(Decrypt(tradeInfo)); }
         catch (Exception exception) when (exception is CryptographicException or FormatException or JsonException)
         {
-            logger.LogWarning("Payment callback rejected: decrypt/parse failed ({ExceptionType}).", exception.GetType().Name);
+            logger.LogWarning("Payment callback rejected: decrypt/parse failed ({ExceptionType}: {Message}).", exception.GetType().Name, exception.Message);
             return CallbackOutcome.Invalid;
         }
 
@@ -272,13 +272,44 @@ public sealed class StrengthPurchaseController(
     {
         var key = Encoding.UTF8.GetBytes(configuration["NewebPay:HashKey"]!);
         var iv = Encoding.UTF8.GetBytes(configuration["NewebPay:HashIv"]!);
+        var bytes = Convert.FromHexString(ciphertext);
         using var aes = Aes.Create();
         aes.Key = key;
         aes.IV = iv;
         aes.Mode = CipherMode.CBC;
-        aes.Padding = PaddingMode.PKCS7;
+        aes.Padding = PaddingMode.None;
         using var decryptor = aes.CreateDecryptor();
-        var bytes = Convert.FromHexString(ciphertext);
-        return Encoding.UTF8.GetString(decryptor.TransformFinalBlock(bytes, 0, bytes.Length));
+        var plainBytes = decryptor.TransformFinalBlock(bytes, 0, bytes.Length);
+        return Encoding.UTF8.GetString(RemoveNewebPayPadding(plainBytes));
+    }
+
+    private static ReadOnlySpan<byte> RemoveNewebPayPadding(byte[] data)
+    {
+        if (data.Length == 0)
+            return data;
+
+        // NewebPay sometimes applies 32-byte PKCS7-like padding (pad value 1..32),
+        // which fails .NET's strict 16-byte AES PaddingMode.PKCS7 check.
+        var padLength = data[^1];
+        if (padLength >= 1 && padLength <= 32 && padLength <= data.Length)
+        {
+            var isValidRepeatedPad = true;
+            for (var i = data.Length - padLength; i < data.Length; i++)
+            {
+                if (data[i] != padLength)
+                {
+                    isValidRepeatedPad = false;
+                    break;
+                }
+            }
+            if (isValidRepeatedPad)
+                return data.AsSpan(0, data.Length - padLength);
+        }
+
+        // Fallback: strip trailing null bytes (zero padding) if present.
+        var end = data.Length;
+        while (end > 0 && data[end - 1] == 0)
+            end--;
+        return data.AsSpan(0, end);
     }
 }
